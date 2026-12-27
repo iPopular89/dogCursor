@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:0;background:#fbf4e7}canvas{display:block}</style>
+<canvas width="1680" height="480"></canvas>
+<script src="Resources/dog.js"></script>
+<script>
+(async()=>{
+ const ctx=document.querySelector('canvas').getContext('2d');
+ for(let breed=0;breed<4;breed++) for(let pose=0;pose<12;pose++){
+    if (!pose) await loadFur(breed);
+    ctx.save();
+    ctx.translate(73+140*pose,111+120*breed);
+    drawPose(ctx,breed,pose);
+    ctx.restore();
+ }
+})();
+</script>
