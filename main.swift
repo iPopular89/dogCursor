@@ -199,7 +199,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
   let food = FoodPointer(frame: NSRect(origin: .zero, size: FoodPointer.frameSize))
   var skin: Int {
     let saved = defaults.integer(forKey: "skin")
-    return saved == 0 ? 0 : 2
+    return saved == 0 ? saved : 2
   }
   let breeds = ["柯基", "哈士奇", "边牧", "金毛"]
   var breed: Int {
@@ -223,7 +223,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
       self.updatePointerMode()
     }
     menu()
-    food.flat = skin != 0
+    food.flat = skin == 2
     dot.contentView = food
     web.setValue(false, forKey: "drawsBackground")
     web.configuration.userContentController.add(self, name: "status")
@@ -285,7 +285,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
     }
     m.addItem(.separator())
     item("Q版", #selector(chooseSkin(_:)), 2, skin == 2)
-    item("毛绒写实", #selector(chooseSkin(_:)), 0, skin == 0)
+    item("毛绒写实 · 原贴图", #selector(chooseSkin(_:)), 0, skin == 0)
     m.addItem(.separator())
     for (index, name) in breeds.enumerated() {
       item(name, #selector(chooseBreed(_:)), index, breed == index)
@@ -301,7 +301,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
   @objc func quit() { NSApp.terminate(nil) }
   @objc func chooseSkin(_ item: NSMenuItem) {
     defaults.set(item.tag, forKey: "skin")
-    food.flat = skin != 0
+    food.flat = skin == 2
     if ready {
       web.evaluateJavaScript("chooseRenderer(\(skin))")
       previous = nil

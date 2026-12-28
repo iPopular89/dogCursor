@@ -25,8 +25,8 @@ for size, normal, retina in [(16,"icp4","ic11"),(32,"icp5","ic12"),(128,"ic07","
         entries.append(chunk(key, image.read_bytes()))
 Path(sys.argv[2]).write_bytes(chunk("icns", b"".join(entries)))
 PYTHON
-cp Resources/{index.html,cat.js,rig.js,dog.js,desktop.js,motion.js} LICENSE "$app/Contents/Resources/"
-cp -R Resources/fur "$app/Contents/Resources/"
+cp Resources/{index.html,rig.js,dog.js,desktop.js,motion.js} LICENSE "$app/Contents/Resources/"
+cp -R Resources/animal Resources/fur "$app/Contents/Resources/"
 cp Info.plist "$app/Contents/"
 arch=$(uname -m)
 # Some mixed Command Line Tools installs declare SwiftBridging twice.

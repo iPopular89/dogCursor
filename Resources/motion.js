@@ -135,12 +135,14 @@ class Puppy {
         this.gait=follow(this.gait,this.walking?1:0, this.walking?20:13);
         this.pace=follow(this.pace,ease((speed-65)/470),10);
         this.stride=(this.stride+dt*this.gait*(1.75+2.45*this.pace))%1;
-        let pose=0,angle=0,hop=0,fx='';
+        let pose=0,angle=0,hop=0,fx='',stride=null;
         if (sniff && this.sniff>.65 && distance<18*s) {
             pose=6;
             angle=.045*Math.sin(now*.016);
         } else if (this.walking || this.gait>.24) {
-            pose=8+Math.floor(this.stride*4);
+            // 整个步态作为一个动作，按时间连续采样，跨过原来的四帧边界不再重启过渡。
+            pose=8;
+            stride=this.stride;
             hop=this.gait*(2+7*this.pace)*Math.sin(Math.PI*(this.stride+.125))**2;
             angle=.045*Math.sin(tau*this.stride);
         } else if (this.held) {
@@ -184,24 +186,28 @@ class Puppy {
             pose=u<.45?6:4;
             if (u>=.45) fx='heart';
         }
+        if (pose!==8) stride=null;
         const desired=act==='circle' ? (u>.5?-this.dir:this.dir) : this.dir;
         if (desired!==this.facing && !this.pivot) this.pivot=now+180;
         const pivot=this.pivot?clamp(1-(this.pivot-now)/180,0,1):0;
         if (pivot>=.5) this.facing=desired;
         if (pivot>=1) this.pivot=0;
-        const turnLift=6*Math.sin(Math.PI*pivot)**2;
+        const turnWeight=Math.sin(Math.PI*pivot)**2;
+        const turnLift=6*turnWeight;
         this.lift=follow(this.lift,hop,36);
         this.lean=follow(this.lean,angle,18);
-        // Use shorter transitions during a running cycle.
-        if (pose!==this.lastPose) {
+        // 离开跑步时记住实际的最后一帧，避免停步先跳回起跑姿势。
+        if (pose!==this.lastPose || (stride==null)!=(this.lastStride==null)) {
+            this.fromStride=this.lastStride;
             this.from=this.lastPose;
             this.lastPose=pose;
             this.changed=now;
-            this.duration=pose>=8 && this.from>=8 ? 42 : this.walking || act ? 72 : 135;
+            this.duration=this.walking || act ? 90 : 150;
         }
+        this.lastStride=stride;
         this.rest=follow(this.rest||0,pose===3 || pose===7 ? 1 : 0,15);
         const mix=this.from==null?1:ease((now-this.changed)/this.duration);
-        return {pose,rest:this.rest,from:this.from,mix,angle:this.lean,hop:this.lift+turnLift,
+        return {pose,stride,fromStride:this.fromStride,turnWeight,rest:this.rest,from:this.from,mix,angle:this.lean,hop:this.lift+turnLift,
             fx,u,facing:this.facing,time:now/1000};
     }
 }

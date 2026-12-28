@@ -51,7 +51,7 @@ function tick(now) {
     ctx.save();
     ctx.translate(d.x-x,d.y-y);
     if (useRig) {
-        CatRig.draw(ctx,state.pose,{scale:state.scale,view:[-d.x,-d.y,innerWidth-d.x,innerHeight-d.y]});
+        drawFourDogs(ctx,state.pose,{scale:state.scale,timeSec:now/1000});
     } else {
         ctx.scale(state.facing*scale,scale);
         drawDog(ctx,breed,state);

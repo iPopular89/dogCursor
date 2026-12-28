@@ -10,7 +10,7 @@ async function loadFur(breed) {
     requestedBreed=breed;
     sheets=null;
     if (breed<0) return;
-    const images=['puppies','actions','run'].map(name=>{
+    const images=['puppies','actions','stride'].map(name=>{
         const img=new Image();
         img.src=new URL(breed+'-'+name+'.webp',artBase).href;
         return img;
@@ -45,7 +45,22 @@ const running = [
     [[144,1239],[461,1186],[784,1237],[1098,1221]]
 ];
 
+// 新图集每行从一个原始姿态过渡到下一个，最后一行回到第一行。
+// 开发脚本仍用下方的原图裁剪逻辑，应用只解码补帧后的图集。
+const strideSteps=6;
+function drawStride(ctx,frame) {
+    const atlas=sheets[2];
+    const cell=atlas.width/strideSteps;
+    ctx.drawImage(atlas,(frame%strideSteps)*cell,Math.floor(frame/strideSteps)*cell,
+        cell,cell,-56,-100,112,112);
+}
+
 function drawPose(ctx,breed,pose) {
+    if (pose>=8) drawStride(ctx,(pose-8)*strideSteps);
+    else drawSourcePose(ctx,breed,pose);
+}
+
+function drawSourcePose(ctx,breed,pose) {
     const sheet = Math.floor(pose/4), col = pose%4;
     const [cx,feet] = [anchors,actions,running][sheet][breed][col];
     let rows=[0,305,623,935,1254], columns=[0,299,634,937,1254];
@@ -73,17 +88,40 @@ function drawDog(ctx,breed,state) {
     const breath=pose===3?1.25*Math.sin(time*2):pose===0?.7*Math.sin(time*3):0;
     ctx.translate(0,-center-hop);
     ctx.rotate(angle);
+    // 转身中点略收窄身体，减少左右镜像切换时头尾的横向跳动。
+    ctx.scale(1-0.24*state.turnWeight,1);
     ctx.translate(0,center);
+    // 动作间先对齐面部再短暂混合。此时画布已经清空，lighter 对透明像素
+    // 做预乘加权，避免普通透明叠画造成身体在过渡中变淡。
+    function drawLayer(key,phase,opacity,offsetX,offsetY) {
+        if (opacity<=0) return;
+        ctx.save();
+        ctx.translate(offsetX,offsetY);
+        ctx.globalAlpha=opacity;
+        if (phase==null) drawPose(ctx,breed,key);
+        else {
+            const position=phase*4*strideSteps;
+            const current=Math.floor(position);
+            const fraction=position-current;
+            ctx.globalAlpha=opacity*(1-fraction);
+            drawStride(ctx,current);
+            if (fraction>0) {
+                ctx.globalCompositeOperation='lighter';
+                ctx.globalAlpha=opacity*fraction;
+                drawStride(ctx,(current+1)%(4*strideSteps));
+            }
+        }
+        ctx.restore();
+    }
     if (mix<1 && from!=null) {
-        // Hold a single exposure to avoid double eyes when the poses differ.
-        const dx=clamp(headX[pose]-headX[from],-6,6);
-        const dy=clamp(headY[pose]-headY[from],-7,7);
-        const offset=mix<.5?mix:mix-1;
-        ctx.translate(dx*offset,dy*offset);
-        drawPose(ctx,breed,mix<.5?from:pose);
+        const dx=clamp(headX[pose]-headX[from],-12,12);
+        const dy=clamp(headY[pose]-headY[from],-16,16);
+        const weight=ease((mix-.2)/.6);
+        drawLayer(from,state.fromStride,1-weight,dx*mix,dy*mix);
+        ctx.globalCompositeOperation='lighter';
+        drawLayer(pose,state.stride,weight,dx*(mix-1),dy*(mix-1)-breath*mix);
     } else {
-        ctx.translate(0,-breath);
-        drawPose(ctx,breed,pose);
+        drawLayer(pose,state.stride,1,0,-breath);
     }
     ctx.restore();
     ctx.save();

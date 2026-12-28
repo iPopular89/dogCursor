@@ -35,6 +35,29 @@ for (const hz of [30,60,120,144]) {
     console.log(hz,'Hz OK');
 }
 
+// 连续跑动应跨越原始四帧边界而不重置动作过渡，停步时保留最后的步态相位。
+for (const hz of [30,60,120,144]) {
+    const dog=new Puppy(500,400,2000,0);
+    const phases=new Set();
+    let lastStride,stopped=false;
+    for(let i=0;i<2*hz;i++){
+        const now=i*1000/hz;
+        dog.input(500+Math.min(1,i/hz)*450,400,0,.78,'',0,0,now);
+        const state=dog.step(1/hz,now,2000,800);
+        if (i>hz/3 && i<hz) {
+            assert.equal(state.mix,1);
+            assert.ok(state.stride>=0 && state.stride<1);
+            phases.add(Math.floor(state.stride*24));
+        }
+        if (lastStride!=null && state.stride==null) {
+            assert.equal(state.fromStride,lastStride);
+            stopped=true;
+        }
+        lastStride=state.stride;
+    }
+    assert.ok(phases.size>8 && stopped);
+}
+
 // Compare the same stop, pivot and jump at different display rates.
 function sample(hz) {
     const d=new Puppy(700,420,1440,0);
@@ -58,17 +81,47 @@ for (const hz of [30,60,120]) {
 }
 
 // Drive the packaged canine controller through a turn, interrupted spin,
-// drag, and release. Exercise all coats, including sharp reversals.
+// drag, and release. Exercise sharp reversals with every saved fur breed index.
 const fs=require('node:fs');
 const env=vm.createContext({});
-for (const file of ['cat','motion','rig']) {
+// 按应用实际加载顺序执行，避免测试与页面的模块列表不同步。
+const breedIds=['corgi','husky','collie','golden'];
+const html=fs.readFileSync(__dirname+'/Resources/index.html','utf8');
+for (const [,file] of html.matchAll(/<script src="([^"]+)\.js"><\/script>/g)) {
+    if (file==='desktop') break;
+    if (file==='dog') continue; // 毛绒图集依赖浏览器 DOM，此处只测骨架。
     vm.runInContext(fs.readFileSync(__dirname+'/Resources/'+file+'.js','utf8'),env);
 }
 const DogRig=vm.runInContext('DogRig',env);
+// 切换菜单犬种时，同一实例应立即切换毛色和耳形，同时保留原控制器。
+{
+    const dog=new DogRig(500,350,.78,0,1440,900);
+    const controller=dog.controller;
+    const earShapes=new Set();
+    for(const breed of [1,2,3,0]){
+        dog.input(500,350,breed,.78,'',0,0,1000);
+        assert.equal(env.CatRig.coat,breedIds[breed]);
+        assert.equal(env.CatRig.animal,breedIds[breed]);
+        const model=env.CatRig.ANIMALS[env.CatRig.animal];
+        assert.equal(model.kind,'dog');
+        const skeleton=env.CatRig.solve(env.CatPose.rest());
+        earShapes.add(JSON.stringify(skeleton.earL.tip));
+        assert.ok(Number.isFinite(skeleton.head.x+skeleton.legFL.paw.y));
+        assert.equal(dog.controller,controller);
+    }
+    assert.equal(earShapes.size,4);
+    for(let frame=0;frame<120;frame++) {
+        const state=dog.step(1/60,1000+frame*1000/60);
+        if(frame>90 && state.state==='idle') assert.equal(state.pose.mouth.open,0);
+    }
+}
 for (const hz of [30,60,120,144]) {
     for(let breed=0;breed<4;breed++) {
         const scale=[.55,.78,1.16,.78][breed];
         const dog=new DogRig(500,350,scale,breed,1440,900);
+        assert.equal(env.CatRig.coat,breedIds[breed]);
+        assert.equal(env.CatClips.animal,'dog');
+        assert.equal(env.CatRig.ANIMALS[breedIds[breed]].dim.tailLen,[14,37,43,40][breed]);
         const directions=new Set();
         let prev;
         for(let i=0;i<=hz*5;i++){

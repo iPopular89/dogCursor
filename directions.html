@@ -1,20 +1,29 @@
 <!doctype html><meta charset="utf-8">
 <style>body{margin:0;background:#eff5f7}canvas{display:block}</style>
 <canvas width="880" height="240"></canvas>
-<script src="Resources/cat.js"></script><script src="Resources/motion.js"></script><script src="Resources/rig.js"></script>
+<script src="Resources/animal/pose.js"></script>
+<script src="Resources/animal/rig.js"></script>
+<script src="Resources/animal/clips.js"></script>
+<script src="Resources/animal/canine.js"></script>
+<script src="Resources/animal/four-dogs.js"></script>
+<script src="Resources/animal/hamster.js"></script>
+<script src="Resources/animal/rabbit.js"></script>
+<script src="Resources/animal/controller.js"></script>
+<script src="Resources/motion.js"></script>
+<script src="Resources/rig.js"></script>
 <script>
 const ctx=document.querySelector('canvas').getContext('2d');
+
 for(let i=0;i<4;i++){
  selectDog(i);
  const pose=CatPose.rest();
- pose.root.yaw=[.57,-.52,.45,-.56][i];
+ pose.root.yaw=[.38,-.48,.46,-.36][i];
  pose.head.yaw=-pose.root.yaw*.42;
  pose.head.roll=[-.21,.24,.16,-.15][i];
  pose.tail.side=i%2?1:-1;
  pose.tail.lift=.4;
- pose.mouth.open=[.29,.19,.27,.32][i];
+ pose.mouth.open=i===1?.38:0;
  pose.head.pitch=-.17;
- if(i===1)pose.tail.curlUp+=1.05;
- CatRig.draw(ctx,pose,{x:110+220*i,y:165,scale:1.55});
+ drawFourDogs(ctx,pose,{x:110+220*i,y:165,scale:1.55});
 }
 </script>
