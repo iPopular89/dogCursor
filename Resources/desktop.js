@@ -4,8 +4,9 @@ const ctx = canvas.getContext('2d');
 const ratio = devicePixelRatio;
 canvas.width = canvas.height = 300 * ratio;
 ctx.scale(ratio, ratio);
-let dog, last, frame, reported, useRig=true, breed, scale;
+let dog, last, frame, reported, useRig=true, festive=false, breed, scale;
 function chooseRenderer(skin) {
+    festive = skin===3;
     if (useRig===(skin!==0)) return;
     stopDog();
     useRig=skin!==0;
@@ -51,7 +52,7 @@ function tick(now) {
     ctx.save();
     ctx.translate(d.x-x,d.y-y);
     if (useRig) {
-        drawFourDogs(ctx,state.pose,{scale:state.scale,timeSec:now/1000});
+        drawFourDogs(ctx,state.pose,{scale:state.scale,timeSec:now/1000,festive});
     } else {
         ctx.scale(state.facing*scale,scale);
         drawDog(ctx,breed,state);

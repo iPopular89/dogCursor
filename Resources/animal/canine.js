@@ -1981,6 +1981,27 @@
       ? applyBreedStyle(stretchPose(phase, reach, baseStretch), "stretch", phase)
       : baseStretch(phase, reach);
 
+  // 摆腿时让爪子沿腹侧绕行。保留着地点和步幅，短腿柯基的抬爪高度更低。
+  function clearBelly(pose) {
+    const shortLegs = Rig.coat === "corgi";
+    // 同侧前后爪在收腿时会迎面接近。按离地高度分配让位距离，着地爪不滑动。
+    for (const side of ["L", "R"]) {
+      const front = pose["legF" + side], rear = pose["legB" + side];
+      const lift = front.y + rear.y;
+      const gap = front.z - rear.z;
+      if (lift <= 0 || gap >= 19) continue;
+      const shift = (gap < 11 ? 15 - gap : (19 - gap) ** 2 / 16) / lift;
+      front.z += shift * front.y;
+      rear.z -= shift * rear.y;
+    }
+    for (const name of legNames) {
+      const paw = pose[name];
+      const lift = paw.y;
+      paw.x += Math.sign(paw.x) * lift * 0.24;
+      paw.y *= shortLegs ? 0.36 : 0.62;
+    }
+  }
+
   // 第三个参数为通用动作采样函数。先取基础姿态，再叠加摇尾、歪头和耳朵起伏。
   Clips.own.dog = {
     // 待机每轮摆尾 9 次，尾根幅度 24 度。只想减小幅度时改 24，保持骨盆摆动频率同步。
@@ -1996,6 +2017,7 @@
     // 行走每周期摆尾两次。bounce 调整耳朵起伏，四肢落点由 clips.js 的 walkPose 决定。
     walk(phase, context, sampleBase) {
       const pose = sampleBase(phase);
+      clearBelly(pose);
       wagTail(pose, phase, 2, 26 * radiansPerDegree);
       const bounce = 0.5 + 0.5 * cycleCos(2 * phase - 0.55);
       pose.earL.pitch = pose.earR.pitch = 0.05;
@@ -2007,6 +2029,7 @@
     // 跑步时耳朵向后摆、尾巴抬高并卷起。调整 pitch 和 splay 的系数可改变耳朵摆幅。
     run(phase, context, sampleBase) {
       const pose = sampleBase(phase);
+      clearBelly(pose);
       const bounce = 0.5 + 0.5 * cycleCos(phase - 0.72);
       pose.earL.pitch = pose.earR.pitch = 0.75 - 0.35 * bounce;
       pose.earL.splay = pose.earR.splay = 0.15 + 0.75 * bounce;

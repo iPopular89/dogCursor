@@ -184,3 +184,29 @@ for (const [x,y] of [[1,1],[1439,1],[1,899],[1439,899],[720,1],[720,899],[1,450]
     }
 }
 console.log('Pointer clearance OK');
+
+// 四种 Q 版犬的同侧前后爪应留出两只脚掌的空间，摆腿修正不能带动着地爪。
+for (const gait of ['walk','run']) {
+    const clips=env.CatClips;
+    clips.animal='cat';
+    const base=Array.from({length:120},(_,i)=>clips.clips[gait].pose(i/120,{}));
+    for (let breed=0;breed<breedIds.length;breed++) {
+        new DogRig(500,350,.78,breed,1440,900);
+        for (const [frame,original] of base.entries()) {
+            const pose=clips.clips[gait].pose(frame/120,{});
+            for (const side of ['L','R']) {
+                assert.ok(pose['legF'+side].z-pose['legB'+side].z>=14.99,
+                    [breedIds[breed],gait,frame,side].join(' '));
+                for (const name of ['legF'+side,'legB'+side]) {
+                    const paw=pose[name], target=original[name];
+                    if (target.y===0) assert.deepEqual(paw,target);
+                    else {
+                        assert.ok(paw.y>0 && paw.y<target.y);
+                        assert.ok(Math.abs(paw.x)>=Math.abs(target.x));
+                    }
+                }
+            }
+        }
+    }
+}
+console.log('Paw clearance and planted feet OK');
